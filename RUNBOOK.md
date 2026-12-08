@@ -103,14 +103,12 @@ reticulate::py_module_available("gluonts")   # TRUE
 
 ### 3.3 Output folder
 
-The script writes plots to `../Plots/10_module/`, which is **outside the repo**. Create it
-or `png()` will fail:
+The script writes plots to the `Plots/` folder in the project root. It must exist or
+`png()` will fail (it is already created on this machine):
 
 ```r
-dir.create("../Plots/10_module", recursive = TRUE, showWarnings = FALSE)
+dir.create("Plots", showWarnings = FALSE)
 ```
-
-(Or change both `png()` paths in `DeepAR.R` to a folder inside the project.)
 
 ---
 
@@ -128,24 +126,24 @@ dir.create("../Plots/10_module", recursive = TRUE, showWarnings = FALSE)
 
 | Lines | Step | Notes |
 |---|---|---|
-| 16–33 | Load libraries | Python is bound when `modeltime.gluonts` loads. |
-| 39–43 | Read CSV, build `date` | Each month becomes the 15th of that month. |
-| 46–60 | Reshape and filter | Columns become `id`/`date`/`value` (= G). Keeps observers with >199 rows. |
-| 64–71 | Plot history | Faceted time series, one panel per observer (on screen). |
-| 75–81 | Forecast frame | `HORIZON <- 48` months of future dates per observer. |
-| 87–95 | **Fit DeepAR** | `freq="M"`, `prediction_length=48`, `lookback_length=96`, `epochs=5`. One global model across all observers. |
-| 100–106 | Forecast | Point forecast plus confidence intervals, kept with the actuals. |
-| 111–122 | Save forecast plot | `../Plots/10_module/DeepARforecasts.png` |
-| 127–137 | Compare observers | Histogram of predictions, then `npmv::nonpartest` (nonparametric multivariate test, 1,000 permutations). Tests whether forecasts differ by observer. |
-| 139–161 | Boxplot and CI table | `../Plots/10_module/DeepARnp.png`. Table `A` has each observer's upper CI, median and lower CI. |
-| 165–169 | Save and reload model | Writes the folder `deepar_model/` in the repo root. |
+| 15–32 | Load libraries | Python is bound when `modeltime.gluonts` loads. |
+| 38–42 | Read CSV, build `date` | Each month becomes the 15th of that month. |
+| 45–59 | Reshape and filter | Columns become `id`/`date`/`value` (= G). Keeps observers with >199 rows. |
+| 63–70 | Plot history | Faceted time series, one panel per observer (on screen). |
+| 74–80 | Forecast frame | `HORIZON <- 48` months of future dates per observer. |
+| 86–94 | **Fit DeepAR** | `freq="M"`, `prediction_length=48`, `lookback_length=96`, `epochs=5`. One global model across all observers. |
+| 99–105 | Forecast | Point forecast plus confidence intervals, kept with the actuals. |
+| 110–121 | Save forecast plot | `Plots/DeepARforecasts.png` |
+| 126–136 | Compare observers | Histogram of predictions, then `npmv::nonpartest` (nonparametric multivariate test, 1,000 permutations). Tests whether forecasts differ by observer. |
+| 138–160 | Boxplot and CI table | `Plots/DeepARnp.png`. Table `A` has each observer's upper CI, median and lower CI. |
+| 164–168 | Save and reload model | Writes the folder `deepar_model/` in the repo root. |
 
 ### Outputs
 
 | Output | Where |
 |---|---|
-| Forecast plot | `../Plots/10_module/DeepARforecasts.png` |
-| Observer boxplot | `../Plots/10_module/DeepARnp.png` |
+| Forecast plot | `Plots/DeepARforecasts.png` |
+| Observer boxplot | `Plots/DeepARnp.png` |
 | Saved model | `./deepar_model/` (consider adding to `.gitignore`) |
 | Console | `nonpartest` results; table `A` (uci/med/lci per observer) |
 
@@ -153,11 +151,11 @@ dir.create("../Plots/10_module", recursive = TRUE, showWarnings = FALSE)
 
 | Variable | Line | Default | Effect |
 |---|---|---|---|
-| `HORIZON` | 75 | 48 | Forecast months. The comment says "13 for 1 quarter", but a quarter is **3** months. |
-| `>199` threshold | 54 | 200 reports | Minimum history an observer needs to be included. |
-| `epochs` | 92 | 5 | More epochs train longer and may fit better. |
-| `lookback_length` | 91 | 2 × HORIZON | Context window the network sees. |
-| `ylim=c(-1,8)` | 140 | fixed | Boxplot axis. The text labels are placed at y = 7.55–7.95, so change both together. |
+| `HORIZON` | 74 | 48 | Forecast months. The comment says "13 for 1 quarter", but a quarter is **3** months. |
+| `>199` threshold | 53 | 200 reports | Minimum history an observer needs to be included. |
+| `epochs` | 91 | 5 | More epochs train longer and may fit better. |
+| `lookback_length` | 90 | 2 × HORIZON | Context window the network sees. |
+| `ylim=c(-1,8)` | 139 | fixed | Boxplot axis. The text labels are placed at y = 7.55–7.95, so change both together. |
 
 DeepAR is stochastic, so the numbers change slightly from run to run. For repeatable
 results, set seeds before fitting: `set.seed()` in R and the Python/MXNet seed via
@@ -208,7 +206,7 @@ Main functions:
 | `ModuleNotFoundError: gluonts` / Python not found | Run `install_gluonts()`, **restart R**, check `reticulate::py_config()`. |
 | reticulate binds to the system Python 3.13 | Before loading the library, run `Sys.setenv(GLUONTS_PYTHON = "<path to r-gluonts python.exe>")`, or `reticulate::use_condaenv("r-gluonts", required = TRUE)`. |
 | conda/pip fails to resolve old mxnet | The pinned stack is too old for current OS/Python. See section 7. |
-| `png(...)`: unable to start device / cannot open file | `../Plots/10_module/` doesn't exist (section 3.3). |
+| `png(...)`: unable to start device / cannot open file | `Plots/` doesn't exist (section 3.3). |
 | `nonpartest` very slow | Lower `permreps` (e.g. 200) while testing. |
 | ggplot warnings about `..density..` / `size` | Deprecations in newer ggplot2 (they only affect the helper libraries). Harmless. |
 | Forecasts look flat or noisy | `epochs = 5` is very low. Try 20–50. |
@@ -240,6 +238,6 @@ median/CI table `A` and the `nonpartest` p-values against a run on the current s
 
 - [ ] R packages installed (section 3.1)
 - [ ] `install_gluonts()` run once, R restarted, `py_module_available("gluonts")` is TRUE
-- [ ] `../Plots/10_module/` exists
+- [ ] `Plots/` exists
 - [ ] Opened via `.Rproj` (working directory = repo root)
 - [ ] Ran `DeepAR.R` and found 2 PNGs, the `deepar_model/` folder and table `A` in the console

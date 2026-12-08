@@ -107,7 +107,7 @@ modeltime_forecast_tbl <- modeltime_table(model_fit_deepar) %>%
 
 # Visualize and save the forecast with plot_modeltime_forecast().
 
-png("../Plots/10_module/DeepARforecasts.png")
+png("Plots/DeepARforecasts.png")
 modeltime_forecast_tbl %>%
 plot_modeltime_forecast(
     .conf_interval_show = TRUE, 
@@ -135,7 +135,7 @@ Yp <- Y[Y$.key=="prediction",]
 
 nonpartest(.value ~ id, Yp, permreps=1000, plot=F)
 
-png("../Plots/10_module/DeepARnp.png")
+png("Plots/DeepARnp.png")
 	bplt <- boxplot(.value ~ id, data = Yp, main="Group Counts vs. Observer", ylab="Group Count", xlab="Observer ID", notch=T, ylim=c(-1,8), sub="Median with upper and lower 95% CI (notch) for each observer")
 	for (i in 1:ncol(bplt$conf)) {
 	text(x=i, y=7.95, formatC(round(bplt$conf[2,i], 2), format='f', digits=2 ), cex=0.8)
