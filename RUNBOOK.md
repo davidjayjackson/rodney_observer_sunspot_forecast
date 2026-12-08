@@ -1,7 +1,128 @@
 # Runbook: AAVSO Observer Sunspot Forecast (R)
 
-Forecasts monthly sunspot **group counts (G)** for each AAVSO observer with Amazon's
-**DeepAR** neural network (GluonTS), run from R via `modeltime.gluonts`.
+Forecasts monthly sunspot **group counts (G)** for each AAVSO observer. There are two
+versions:
+
+- **`NNETAR.R` (recommended): R packages only.** It uses a neural-network autoregression
+  and needs no Python. See [section 0](#0-quick-start-r-only-nnetarr).
+- `DeepAR.R` (original): Amazon's **DeepAR** network (GluonTS), run from R via
+  `modeltime.gluonts`. It needs an old Python environment (sections 3–7).
+
+---
+
+## 0. Quick start: R only (`NNETAR.R`)
+
+**Install once:** the five packages in the first part of the
+[R packages list](#r-packages-to-install) below.
+
+### R packages to install
+
+R 4.6.2 (`C:\Program Files\R\R-4.6.2`). "Installed" shows the versions on this machine as
+of 2026-12-08. The packages these depend on (e.g. `forecast`, `ggplot2`, `parsnip`)
+install automatically.
+
+**Required for `NNETAR.R` (R only):**
+
+| Package | Used for | Installed |
+|---|---|---|
+| `tidymodels` | Model workflows and recipes (`workflow`, `recipe`) | 1.5.0 |
+| `tidyverse` | Data handling (`dplyr`), plotting (`ggplot2`) | 2.0.0 |
+| `timetk` | Time-series tools: filling gaps (`pad_by_time`), interpolation (`ts_impute_vec`), plots | 2.9.1 |
+| `modeltime` | NNETAR model (`nnetar_reg`), per-observer fitting, forecasts | 1.3.5 |
+| `npmv` | Nonparametric multivariate test comparing observers (`nonpartest`) | 2.5.0 |
+
+```r
+install.packages(c("tidymodels", "tidyverse", "timetk", "modeltime", "npmv"))
+```
+
+**Also needed for `DeepAR.R` (original Python-backed version):**
+
+| Package | Used for | Installed |
+|---|---|---|
+| `remotes` | Installing `modeltime.gluonts` from GitHub | 2.5.0 |
+| `reticulate` | Calling Python from R | 1.47.0 |
+| `modeltime.gluonts` | DeepAR model (GitHub only, not on CRAN) | 0.3.1.9000 |
+
+```r
+install.packages(c("remotes", "reticulate"))
+remotes::install_github("business-science/modeltime.gluonts")
+```
+
+These packages are not enough by themselves: `DeepAR.R` also needs the Python
+environment (section 3.2).
+
+**Only for the helper libraries (`app_functions.R`, `backtest.R`):**
+
+| Package | Used for | Installed |
+|---|---|---|
+| `fBasics` | `basicStats()` summary statistics | 4052.98 |
+| `fUnitRoots` | `adfTest()` unit-root test | 4052.82 |
+| `TSA` | `periodogram()` | 1.3.1 |
+| `forecast` | `msts()`, ARIMA tools | 9.0.2 |
+| `timeDate` | `skewness()`, `kurtosis()` | 4052.112 |
+| `ggplot2` | Histograms (included in `tidyverse`) | — |
+| `depmixS4` | Loaded (and auto-installed) by `app_functions.R`, but no function in the repo uses it | 1.5.4 |
+| `quantmod` | Loaded (and auto-installed) by `app_functions.R`, but no function in the repo uses it | 0.4.29 |
+
+```r
+install.packages(c("fBasics", "fUnitRoots", "TSA", "forecast", "timeDate",
+                   "ggplot2", "depmixS4", "quantmod"))
+```
+
+`ccm.R` and `mq.R` use base R only.
+
+**Check that everything is installed:**
+
+```r
+pkgs <- c("tidymodels", "tidyverse", "timetk", "modeltime", "npmv")
+pkgs[!pkgs %in% rownames(installed.packages())]   # character(0) = all present
+```
+
+### Run it
+
+**Run:** open the `.Rproj` and run `NNETAR.R`, or run this from a shell:
+
+```
+"C:\Program Files\R\R-4.6.2\bin\Rscript.exe" NNETAR.R
+```
+
+It takes about 1 minute and creates `Plots/` and `models/` if they're missing.
+
+**What it does:**
+
+1. Reads `2000_obs.csv` and keeps observers with at least `MIN_REPORTS` (200) reports.
+   That's 12 observers.
+2. **Fills missing months** by linear interpolation. Most observers are missing 30–59
+   months, mostly around 2006–2009. NNETAR needs a regular monthly series, whereas
+   DeepAR handled the gaps internally.
+3. Holds out the last `TEST_MONTHS` (24) months per observer, fits NNETAR
+   (`forecast::nnetar` via `modeltime::nnetar_reg`: 10 hidden units, 20 networks
+   averaged) and prints the hold-out accuracy (MAE, RMSE, MASE, R²).
+4. Refits on the full history and forecasts `HORIZON` (48) months. Confidence intervals
+   come from the hold-out residuals.
+5. Runs the same observer comparison as `DeepAR.R` (the `npmv::nonpartest` test and the
+   notched boxplot), and prints table `A` (upper CI / median / lower CI).
+
+**Outputs:**
+
+| Output | Where |
+|---|---|
+| Forecast plot | `Plots/NNETARforecasts.png` |
+| Observer boxplot | `Plots/NNETARnp.png` |
+| Fitted models | `models/nnetar_nested.rds` (git-ignored); reload with `readRDS()` |
+
+**Settings** (top of the script): `HORIZON`, `MIN_REPORTS`, `TEST_MONTHS`, `set.seed()`,
+and the `nnetar_reg()` settings (`hidden_units`, `num_networks`, `penalty`, `epochs`).
+
+**How it differs from DeepAR:**
+
+- One small network per observer, instead of one global model across observers.
+- The ~11-year solar cycle is too long to model as a season with only about 22 years
+  of data. Forecasts therefore level off over 48 months, and they won't anticipate a
+  cycle peak or decline.
+- In the 2026-12-08 run, hold-out MASE was above 1 for every observer. That means the
+  forecasts were less accurate than simply repeating the last value (a naive forecast).
+  Treat them as smoothed trend estimates, not cycle predictions.
 
 ---
 
@@ -9,7 +130,8 @@ Forecasts monthly sunspot **group counts (G)** for each AAVSO observer with Amaz
 
 | File | Type | Purpose |
 |---|---|---|
-| `DeepAR.R` | **Main script** (the only one you run) | Loads data, fits DeepAR, makes a 48-month forecast per observer, compares observers statistically, saves plots and the model. |
+| `NNETAR.R` | **Main script (R only)** | Pure-R replacement for `DeepAR.R`. See section 0. |
+| `DeepAR.R` | Original script (needs Python) | Loads data, fits DeepAR, makes a 48-month forecast per observer, compares observers statistically, saves plots and the model. |
 | `2000_obs.csv` | Input data | AAVSO observer reports, 2000–2022. |
 | `app_functions.R` | Helper library | Plotting, periodogram, stationarity/normality tests, window trimming. **Not used by `DeepAR.R`.** |
 | `backtest.R` | Helper library | Rolling-origin ARIMA backtest, correlation tests, ACF tests, ARIMA/GARCH/VAR plotting. **Not used by `DeepAR.R`.** |
@@ -59,23 +181,9 @@ To refresh the data, replace the CSV with a file that has the same columns and h
 
 ### 3.1 R packages
 
-R 4.6.2 is installed at `C:\Program Files\R\R-4.6.2`. Install what is missing:
-
-```r
-install.packages(c("remotes", "reticulate", "tidymodels", "tidyverse", "timetk",
-                   "modeltime", "npmv"))
-remotes::install_github("business-science/modeltime.gluonts")
-
-# Only needed if you use the helper libraries:
-install.packages(c("fBasics", "fUnitRoots", "TSA", "forecast",
-                   "depmixS4", "quantmod", "timeDate", "ggplot2"))
-```
-
-Status on this machine (2026-12-08):
-
-| Already installed | Missing |
-|---|---|
-| tidymodels 1.5.0, tidyverse 2.0.0, timetk 2.9.1, npmv 2.5.0, forecast 9.0.2, quantmod 0.4.29, timeDate | **modeltime.gluonts, modeltime, reticulate, remotes**, fBasics, fUnitRoots, TSA, depmixS4 |
+See [R packages to install](#r-packages-to-install) in section 0 for the full list.
+`DeepAR.R` needs the first two groups. As of 2026-12-08, all of the packages are
+installed on this machine.
 
 ### 3.2 Python environment (GluonTS)
 
