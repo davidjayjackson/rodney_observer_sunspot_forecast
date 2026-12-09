@@ -5,3 +5,8 @@
 deepar_model/
 models/
 Rplots.pdf
+
+# Python
+.venv/
+.ipynb_checkpoints/
+__pycache__/

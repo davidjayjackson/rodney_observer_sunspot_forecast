@@ -6,6 +6,9 @@ neural-network autoregression (**NNETAR**). It uses R packages only, with no Pyt
 The script is `NNETAR.R`. It replaced the original `DeepAR.R`, which needed an old Python
 environment (see [section 8](#8-history-the-original-deeparr)).
 
+A Python version of the same analysis is in the Jupyter notebook `nnetar_forecast.ipynb`.
+See [section 11](#11-python-version-nnetar_forecastipynb).
+
 ---
 
 ## 1. Quick start
@@ -248,3 +251,69 @@ git checkout ef42352 -- DeepAR.R
 - [ ] Opened via `.Rproj` (working directory = repo root)
 - [ ] Ran `NNETAR.R` and found 2 PNGs in `Plots/`, `models/nnetar_nested.rds`, and the
       accuracy table and table `A` in the console
+
+---
+
+## 11. Python version: `nnetar_forecast.ipynb`
+
+A Jupyter notebook that does the same analysis as `NNETAR.R` in Python 3 (tested with
+Python 3.13 on Windows 11). It doesn't need R, GluonTS or MXNet.
+
+### Setup (once)
+
+From the repo root, create a virtual environment and install `requirements.txt`:
+
+```
+python -m venv .venv
+.venv\Scripts\activate          # Windows
+source .venv/bin/activate       # macOS / Linux
+pip install -r requirements.txt
+```
+
+| Package | Used for | Tested version |
+|---|---|---|
+| `numpy`, `pandas` | Data handling, gap filling | 2.5.5, 3.1.2 |
+| `scikit-learn` | The networks (`MLPRegressor`) | 1.10.0 |
+| `scipy` | Kruskal–Wallis and permutation test | 1.18.1 |
+| `matplotlib` | Plots | 3.11.2 |
+| `jupyterlab`, `ipykernel`, `nbconvert` | Running the notebook | 4.6.7, 7.4.0, 7.17.2 |
+
+### Running it
+
+- Interactively: `jupyter lab nnetar_forecast.ipynb`, then **Run > Run All Cells**.
+- From a shell, saving the results into the notebook:
+  ```
+  jupyter nbconvert --to notebook --execute --inplace nnetar_forecast.ipynb
+  ```
+
+Start Jupyter from the repo root. It takes about 1 minute.
+
+### Outputs
+
+| Output | Where |
+|---|---|
+| Forecast plot | `Plots/NNETARforecasts_python.png` |
+| Observer boxplot | `Plots/NNETARnp_python.png` |
+| Fitted models | `models/nnetar_python.pkl` (git-ignored). Reload with `pickle.load()`. |
+| Tables | In the notebook: months filled, hold-out accuracy, Kruskal–Wallis test, CI table |
+
+The plot file names end in `_python` so they don't overwrite the R plots. Settings
+(`HORIZON`, `MIN_REPORTS`, `TEST_MONTHS`, `HIDDEN`, `NETWORKS`, `DECAY`, `EPOCHS`, `SEED`)
+are in the first code cell.
+
+### How it compares with `NNETAR.R`
+
+- **Same:** data, filter (the same 12 observers), linear gap filling, 24-month hold-out,
+  48-month horizon, network settings, 20-network average, conformal 95% intervals,
+  accuracy formulas, and notched-boxplot statistics.
+- **Lag order:** the notebook includes its own version of R's `ar()` AIC selection. On
+  2026-12-09 it chose the same lag order as R for all 12 observers.
+- **Networks:** scikit-learn's L-BFGS instead of `nnet`'s BFGS, and the biases are not
+  penalized. The networks also start from different random weights. So forecasts are
+  close to R's in some panels and differ in others, which shows how much these 4-year
+  forecasts depend on the random start.
+- **Observer comparison:** `npmv::nonpartest` has no Python version. The notebook uses the
+  Kruskal–Wallis rank test with a 1,000-permutation p-value. Both tests ask whether the
+  observers' forecasts come from the same distribution.
+- In the 2026-12-09 run, hold-out MASE was above 1 for 11 of 12 observers (CKB: 0.81).
+  The cautions in section 6 apply here too.

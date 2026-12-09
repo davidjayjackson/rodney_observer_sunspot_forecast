@@ -83,3 +83,9 @@ table `A` and `nonpartest` are for, it works well.
 A possible improvement is to give NNETAR a much longer look-back (24–96 months) so it
 can follow the cycle the way DeepAR does. Both versions could then be checked against
 AAVSO data from 2022 onward.
+
+## Python version
+
+`nnetar_forecast.ipynb` is a Jupyter notebook that does the same NNETAR analysis in
+Python 3, using scikit-learn and no R. Install the packages with
+`pip install -r requirements.txt`. See [RUNBOOK.md, section 11](RUNBOOK.md#11-python-version-nnetar_forecastipynb).
